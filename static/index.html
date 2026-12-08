@@ -852,12 +852,15 @@ $("#list").oncontextmenu = (e) => {
   const ids = [...S.sel];
   ctx.dataset.ids = JSON.stringify(ids); ctx.innerHTML = menuHTML(ids); placeCtx(e.clientX, e.clientY);
 };
-function showMovePicker(ids, x, y) {
+function showMovePicker(ids, x, y, withHidden = false) {
   const cur = S.semanticActive ? null : S.folder, hid = hiddenIds();
-  const opts = S.folders.filter(f => f.id !== cur).sort((a, b) => hid.has(a.id) - hid.has(b.id));
+  const others = S.folders.filter(f => f.id !== cur);
+  const opts = others.filter(f => withHidden || !hid.has(f.id));
+  const nHidden = others.filter(f => hid.has(f.id)).length;
   ctx.dataset.ids = JSON.stringify(ids);
   ctx.innerHTML = `<input id="ctxFilter" placeholder="Klasör ara…"><div class="fl">${opts.map(f =>
-    `<div class="mi" data-move="${esc(f.id)}" data-name="${esc(f.name.toLowerCase())}"><span>${esc(f.name)}</span></div>`).join("") || '<div class="mi muted">Başka klasör yok</div>'}</div>`;
+    `<div class="mi" data-move="${esc(f.id)}" data-name="${esc(f.name.toLowerCase())}"><span>${esc(f.name)}</span>${hid.has(f.id) ? '<span class="k">gizli</span>' : ""}</div>`).join("") || '<div class="mi muted">Başka klasör yok</div>'}</div>`
+    + (nHidden && !withHidden ? `<div class="sep"></div><div class="mi muted" data-showhidden="1" style="cursor:pointer"><span>▸ Gizli klasörler (${nHidden})</span></div>` : "");
   placeCtx(x, y); $("#ctxFilter").focus();
   $("#ctxFilter").oninput = (e) => { const q = e.target.value.toLowerCase(); ctx.querySelectorAll("[data-move]").forEach(m => m.style.display = m.dataset.name.includes(q) ? "" : "none"); };
   $("#ctxFilter").onkeydown = (e) => { if (e.key === "Enter") { const first = [...ctx.querySelectorAll("[data-move]")].find(m => m.style.display !== "none"); if (first) first.click(); } };
@@ -875,6 +878,7 @@ async function moveIds(ids, fid) {
 }
 ctx.onclick = async (e) => {
   const ids = JSON.parse(ctx.dataset.ids || "[]");
+  if (e.target.closest("[data-showhidden]")) { const r = ctx.getBoundingClientRect(); return showMovePicker(ids, r.left, r.top, true); }
   const mv = e.target.closest("[data-move]");
   if (mv) { hideCtx(); return moveIds(ids, mv.dataset.move); }
   const mi = e.target.closest("[data-act]"); if (!mi) return;
