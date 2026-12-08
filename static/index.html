@@ -616,7 +616,9 @@ async function openMessage(id) {
   $("#mailFrame").srcdoc = m.body_type === "html" ? base + m.body : base + `<pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(m.body)}</pre>`;
   const empty = !(m.body_text || "").trim();
   $("#plainBox").innerHTML = `<pre class="plainview">${empty ? `<span style="color:var(--muted)">Bu mailin gövdesinde metin bulunamadı${m.body_type === "html" ? ` (HTML ${m.raw_html_length || 0} karakter)` : ""}.</span>` : esc(m.body_text)}${m.body_type === "html" ? `\n\n<a href="/api/message/source?id=${encodeURIComponent(m.id)}" target="_blank" style="font-size:12px">HTML kaynağını göster</a>` : ""}</pre>`;
-  showPlain(S.plain || (empty && m.body_type === "html"));
+  // Düz metin çıkarılamadıysa HTML görünümünde kal (düz metin modu seçili olsa bile)
+  showPlain(S.plain && !empty);
+  if (S.plain && empty && m.body_type === "html") toast("Bu mailden düz metin çıkarılamadı, HTML görünümü gösteriliyor");
   const li = S.items.find(x => x.id === id);
   if (li && !li.is_read) {
     li.is_read = true; renderList();

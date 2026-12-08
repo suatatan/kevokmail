@@ -1,6 +1,7 @@
 """AI yardımcıları: Claude API veya yerel Ollama üzerinden çalışır."""
 from __future__ import annotations
 
+import html as _html
 import re
 from html.parser import HTMLParser
 
@@ -16,20 +17,23 @@ class AIError(Exception):
 # --------------------------------------------------------------------------- #
 class _Stripper(HTMLParser):
     BLOCK = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "table", "blockquote"}
+    SKIP = {"style", "script", "title"}  # <head>'in tamamını atlamıyoruz: bozuk maillerde </head> eksik olabiliyor
 
     def __init__(self):
-        super().__init__()
+        super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self._skip = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag in ("style", "script", "head"):
+        if tag in self.SKIP:
             self._skip += 1
+        elif tag == "body":
+            self._skip = 0  # gövde başladıysa önceki kapanmamış etiketleri unut
         elif tag in self.BLOCK:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
-        if tag in ("style", "script", "head") and self._skip:
+        if tag in self.SKIP and self._skip:
             self._skip -= 1
         elif tag in self.BLOCK:
             self.parts.append("\n")
@@ -39,12 +43,38 @@ class _Stripper(HTMLParser):
             self.parts.append(data)
 
 
+def _tidy(text: str) -> str:
+    text = text.replace("\xa0", " ").replace("\u200b", "")
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def _regex_text(html: str) -> str:
+    """Yedek yöntem: ayrıştırıcının yutamadığı bozuk HTML'den kaba metin çıkarır."""
+    h = re.sub(r"<!--.*?-->", " ", html, flags=re.S)
+    # Kapanmamış <style>/<script> ise <body>'ye kadar at
+    h = re.sub(r"<(style|script|title)\b[^>]*>.*?(?:</\1\s*>|(?=<body\b))", " ", h, flags=re.S | re.I)
+    h = re.sub(r"<(br|/p|/div|/tr|/li|/h\d|/table|/blockquote)\b[^>]*>", "\n", h, flags=re.I)
+    h = re.sub(r"<[^>]+>", " ", h)
+    return _tidy(_html.unescape(h))
+
+
 def html_to_text(html: str) -> str:
+    html = html or ""
     s = _Stripper()
-    s.feed(html or "")
-    text = "".join(s.parts).replace("\xa0", " ")
-    text = re.sub(r"[ \t]+", " ", text)
-    return re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    try:
+        s.feed(html)
+        s.close()
+    except Exception:  # noqa: BLE001 - ayrıştırılamayan HTML: yedek yönteme düş
+        s.parts = []
+    text = _tidy("".join(s.parts))
+    # Ayrıştırıcı içeriği yuttuysa (ör. kapanmamış <style>), yedek yöntemi dene
+    if len(text) < 40 and len(html) > 300:
+        alt = _regex_text(html)
+        if len(alt) > len(text):
+            text = alt
+    return text
 
 
 def message_as_text(m: dict, max_chars=12000) -> str:
