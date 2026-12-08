@@ -1,0 +1,7 @@
+fastapi>=0.110
+uvicorn>=0.27
+requests>=2.31
+msal>=1.28          # Microsoft 365 / Graph girişi
+exchangelib>=5.4    # Şirket içi Exchange (EWS)
+anthropic>=0.40     # Claude API
+chromadb>=1.0       # Yerel vektör veritabanı (akıllı arama / RAG)

@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KevokMail</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6ea; --text: #1d2329; --muted: #6b7480;
+    --accent: #2563eb; --accent-soft: #e8efff; --ai: #7c3aed; --ai-soft: #f3edff;
+    --danger: #c2410c; --unread: #0f172a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); display: flex; flex-direction: column; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 6px 11px; }
+  button:hover { border-color: #c5cbd3; background: #fafbfc; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: #1d4fd8; }
+  button.ai { color: var(--ai); border-color: #d9c8fb; background: var(--ai-soft); }
+  button.ai:hover { background: #ebe0ff; }
+  button:disabled { opacity: .55; cursor: default; }
+  input, textarea, select { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; background: #fff; width: 100%; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 650; }
+  header .spacer { flex: 1; }
+  .badge { font-size: 12px; color: var(--muted); padding: 3px 8px; border: 1px solid var(--line); border-radius: 99px; white-space: nowrap; }
+  .badge.ok::before { content: "●"; color: #16a34a; margin-right: 5px; }
+  .badge.bad::before { content: "●"; color: #dc2626; margin-right: 5px; }
+
+  main { flex: 1; display: grid; grid-template-columns: 210px 360px minmax(0, 1fr); min-height: 0; min-width: 0; }
+  #folders { border-right: 1px solid var(--line); overflow: auto; padding: 8px; background: var(--panel); }
+  .folder { display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+  .folder:hover { background: #f1f3f5; }
+  .folder.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .folder .count { color: var(--accent); font-weight: 600; font-size: 12px; }
+
+  #listPane { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  #searchBar { padding: 8px; border-bottom: 1px solid var(--line); display: flex; gap: 6px; }
+  #list { flex: 1; overflow: auto; }
+  .item { padding: 10px 14px; border-bottom: 1px solid #eef0f2; cursor: pointer; }
+  .item:hover { background: #f8f9fb; }
+  .item.active { background: var(--accent-soft); }
+  .item .row1 { display: flex; justify-content: space-between; gap: 8px; }
+  .item .from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .date { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .item .subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .prev { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item.unread .from, .item.unread .subj { font-weight: 650; color: var(--unread); }
+  .item.unread { box-shadow: inset 3px 0 0 var(--accent); }
+  .more { padding: 10px; text-align: center; }
+  .empty { padding: 30px 16px; text-align: center; color: var(--muted); }
+
+  #reader { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+  .rhead { overflow-wrap: anywhere; }
+  .rhead .meta { max-height: 7.5em; overflow: auto; }
+  .stag { font-size: 11px; font-weight: 500; color: var(--muted); background: #eef0f3; border-radius: 4px; padding: 0 5px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+  .rhead h2 .stag { font-size: 12px; vertical-align: 3px; }
+  .plainview { margin: 0; padding: 16px 18px; white-space: pre-wrap; font: 14px/1.5 system-ui, sans-serif; overflow: auto; height: 100%; background: #fff; overflow-wrap: anywhere; }
+  #plainBox { display: none; min-height: 0; overflow: hidden; }
+  #readerEmpty { margin: auto; color: var(--muted); text-align: center; }
+  #readerBody { display: none; flex-direction: column; min-height: 0; flex: 1; }
+  .rhead { padding: 14px 18px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .rhead h2 { margin: 0 0 6px; font-size: 18px; font-weight: 650; }
+  .rhead .meta { color: var(--muted); font-size: 13px; }
+  .rhead .meta b { color: var(--text); font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .attach { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+  .split { flex: 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+  iframe#mailFrame { width: 100%; height: 100%; border: 0; background: #fff; }
+  #aiPanel { border-top: 1px solid #e4d7fb; background: #fcfaff; max-height: 45vh; display: flex; flex-direction: column; }
+  #aiPanel.hidden { display: none; }
+  .aihead { display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: var(--ai); font-weight: 600; border-bottom: 1px solid #efe6fd; }
+  .aihead .spacer { flex: 1; }
+  .aihead button { padding: 3px 8px; font-size: 12px; }
+  #aiOut { padding: 10px 16px; overflow: auto; flex: 1; }
+  #aiOut p { margin: 0 0 8px; } #aiOut ul { margin: 0 0 8px; padding-left: 20px; } #aiOut h3, #aiOut h4 { margin: 8px 0 4px; font-size: 14px; }
+  .askrow { display: flex; gap: 6px; padding: 8px 14px; border-top: 1px solid #efe6fd; }
+
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #d9c8fb; border-top-color: var(--ai); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* modallar */
+  .modal { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal.open { display: flex; }
+  .dialog { background: var(--panel); border-radius: 10px; width: min(720px, 94vw); max-height: 92vh; overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
+  .dialog .dh { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); font-weight: 650; font-size: 15px; }
+  .dialog .dh .spacer { flex: 1; }
+  .dialog .db { padding: 14px 18px; display: grid; gap: 10px; }
+  .dialog .df { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 3px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; display: grid; gap: 10px; margin: 0; }
+  legend { font-weight: 600; padding: 0 4px; }
+  .radios { display: flex; gap: 16px; flex-wrap: wrap; }
+  .radios label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .radios input, .check input { width: auto; }
+  .check { display: flex; gap: 6px; align-items: center; }
+  .hint { font-size: 12.5px; color: var(--muted); }
+  .devcode { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; }
+  .devcode code { font-size: 18px; font-weight: 700; letter-spacing: 2px; }
+  textarea#cBody { min-height: 260px; resize: vertical; }
+  .airow { display: flex; gap: 6px; }
+
+  .tbacc { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
+  .tbacc .info { flex: 1; min-width: 0; }
+  .tbacc .t { font-weight: 600; } .tbacc .s { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 99px; background: #eef0f3; color: var(--muted); margin-left: 4px; font-weight: 500; }
+  .tag.ex { background: var(--accent-soft); color: var(--accent); }
+  .folder .right { display: flex; gap: 2px; align-items: center; }
+  .folder .hide { visibility: hidden; border: 0; background: none; padding: 0 4px; font-size: 12px; color: var(--muted); }
+  .folder:hover .hide { visibility: visible; }
+  .folder .hide:hover { color: var(--text); background: none; }
+  .folder.isHidden { opacity: .55; }
+  #hiddenToggle { font-size: 12px; color: var(--muted); padding: 10px; cursor: pointer; user-select: none; }
+  #hiddenToggle:hover { color: var(--text); }
+  #ixStatus { font-size: 12px; color: var(--muted); padding: 5px 10px; border-bottom: 1px solid var(--line); display: flex; gap: 6px; align-items: center; min-height: 26px; }
+  #ixStatus a { color: var(--accent); cursor: pointer; }
+  #ixStatus .warn { color: var(--danger); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #listTools { display: flex; align-items: center; gap: 4px; padding: 5px 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); min-height: 36px; flex-wrap: wrap; }
+  #listTools button { padding: 2px 6px; font-size: 12px; }
+  #listTools input { width: auto; margin: 0; }
+  #listTools .n { color: var(--text); font-weight: 600; }
+  .item { display: flex; gap: 9px; }
+  .item .ib { flex: 1; min-width: 0; }
+  .item input.sel { width: auto; margin: 3px 0 0; flex: none; }
+  .item.selected { background: #e3ebfe; }
+  .ftag { font-size: 11px; color: var(--ai); margin-right: 4px; }
+  #btnSemantic.on { background: var(--ai); color: #fff; border-color: var(--ai); }
+  .aimeta { font-size: 12px; color: var(--muted); padding: 6px 16px 0; }
+  .src { display: block; padding: 6px 9px; border: 1px solid #eadffc; border-radius: 6px; margin-top: 6px; cursor: pointer; background: #fff; font-size: 13px; }
+  .src:hover { background: var(--ai-soft); }
+  .src small { color: var(--muted); }
+  .cite { color: var(--ai); font-weight: 600; cursor: pointer; }
+  .srchead { margin-top: 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .ctx { position: fixed; z-index: 30; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.16); padding: 4px; min-width: 220px; font-size: 13.5px; display: none; }
+  .ctx .mi { padding: 6px 12px; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; }
+  .ctx .mi:hover { background: var(--accent-soft); }
+  .ctx .mi.danger { color: var(--danger); }
+  .ctx .mi.muted { color: var(--muted); cursor: default; background: none; }
+  .ctx .sep { height: 1px; background: var(--line); margin: 4px 2px; }
+  .ctx .k { color: var(--muted); font-size: 12px; }
+  .ctx .fl { max-height: 320px; overflow: auto; }
+  .ctx input { margin: 2px 2px 6px; width: calc(100% - 4px); }
+  .folder.drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
+  #ragOpts { display: none; gap: 14px; align-items: center; padding: 6px 16px; border-bottom: 1px solid #efe6fd; font-size: 13px; flex-wrap: wrap; }
+  #ragOpts label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  #ragOpts input { width: auto; margin: 0; }
+  #ragOpts select { width: auto; padding: 2px 6px; }
+  .score { display: inline-block; width: 38px; height: 5px; background: #ece6f7; border-radius: 3px; vertical-align: middle; margin-right: 6px; overflow: hidden; }
+  .score i { display: block; height: 100%; background: var(--ai); }
+  .src .snip { display: block; color: #4b5563; font-size: 12.5px; margin-top: 3px; white-space: normal; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 9px 16px; border-radius: 8px; display: none; z-index: 20; max-width: 80vw; }
+  #toast.err { background: #b91c1c; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✉️ KevokMail</h1>
+  <button class="primary" id="btnCompose">Yeni posta</button>
+  <button class="ai" id="btnBrief" title="Tüm klasörlerdeki en yeni 15 mesajdan öncelikli bir özet çıkar">✨ Brifing</button>
+  <button class="ai" id="btnRag" title="Tüm postalarınızda arayıp kaynak göstererek cevaplar (vektör dizini)">✨ Postalara sor</button>
+  <div class="spacer"></div>
+  <span class="badge" id="aiBadge"></span>
+  <span class="badge" id="acctBadge">bağlanıyor…</span>
+  <button id="btnSettings">⚙ Ayarlar</button>
+</header>
+
+<main>
+  <nav id="folders"></nav>
+
+  <section id="listPane">
+    <div id="searchBar">
+      <input id="search" placeholder="Bu klasörde ara…">
+      <button id="btnSemantic" title="Akıllı arama: kelimeye değil anlama göre, tüm klasörlerde ara">✨</button>
+      <button id="btnRefresh" title="Yenile">⟳</button>
+    </div>
+    <div id="ixStatus"></div>
+    <div id="listTools"></div>
+    <div id="list"><div class="empty">Yükleniyor…</div></div>
+  </section>
+
+  <section id="reader">
+    <div id="readerEmpty">Okumak için bir mesaj seçin</div>
+    <div id="readerBody">
+      <div class="rhead">
+        <h2 id="rSubj"></h2>
+        <div class="meta" id="rMeta"></div>
+        <div class="attach" id="rAttach"></div>
+        <div class="actions">
+          <button id="aReply">↩ Yanıtla</button>
+          <button id="aReplyAll">↩↩ Tümünü yanıtla</button>
+          <button id="aForward">↪ İlet</button>
+          <button id="aUnread">Okunmadı yap</button>
+          <button id="aMove">📁 Taşı</button>
+          <button id="aDelete">🗑 Sil</button>
+          <button id="aPlain" title="Maili biçimsiz düz metin olarak göster (görünmeyen/bozuk maillerde işe yarar)">📄 Düz metin</button>
+          <button class="ai" id="aSum">✨ Özetle</button>
+          <button class="ai" id="aThread" title="Uzun, alıntılarla dolu yazışma zincirlerini kronolojik olarak çözer">✨ Zinciri özetle</button>
+          <button class="ai" id="aDraft">✨ Yanıt öner</button>
+        </div>
+      </div>
+      <div class="split">
+        <iframe id="mailFrame" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+        <div id="plainBox"></div>
+        <div id="aiPanel" class="hidden">
+          <div class="aihead"><span id="aiTitle">✨ AI</span><div class="spacer"></div>
+            <button id="aiRefresh" style="display:none" title="AI ile yeniden oluştur">↻ Yenile</button>
+            <button id="aiUse" style="display:none">Yanıt olarak kullan</button>
+            <button id="aiCopy">Kopyala</button>
+            <button id="aiClose">✕</button></div>
+          <div id="ragOpts">
+            <label><input type="radio" name="rm" value="answer"> ✨ AI ile cevap (RAG)</label>
+            <label><input type="radio" name="rm" value="results"> 🔎 Sadece sonuçlar (AI'sız, anında)</label>
+            <label>Mail sayısı <select id="ragK"><option>3</option><option>6</option><option>10</option><option>15</option><option>20</option></select></label>
+          </div>
+          <div class="aimeta" id="aiMeta"></div>
+          <div id="aiOut"></div>
+          <div class="askrow">
+            <input id="askInput" placeholder="Bu mesaj hakkında AI'a sor… (örn. Benden ne istiyor?)">
+            <button class="ai" id="askBtn">Sor</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Yeni posta / yanıt -->
+<div class="modal" id="composeModal">
+  <div class="dialog">
+    <div class="dh"><span id="cTitle">Yeni posta</span><div class="spacer"></div><button data-close>✕</button></div>
+    <div class="db">
+      <div class="field"><label>Kime (virgülle ayırın)</label><input id="cTo"></div>
+      <div class="field"><label>Bilgi (CC)</label><input id="cCc"></div>
+      <div class="field"><label>Konu</label><input id="cSubj"></div>
+      <div class="field"><label>Mesaj</label><textarea id="cBody"></textarea></div>
+      <div class="airow">
+        <input id="cInstr" placeholder="AI talimatı (isteğe bağlı): örn. daha resmi yap, kısalt, İngilizceye çevir">
+        <button class="ai" id="cImprove">✨ Düzenle</button>
+        <button class="ai" id="cDraft" style="display:none">✨ Taslak yaz</button>
+      </div>
+    </div>
+    <div class="df"><button data-close>Vazgeç</button><button class="primary" id="cSend">Gönder</button></div>
+  </div>
+</div>
+
+<!-- Ayarlar -->
+<div class="modal" id="settingsModal">
+  <div class="dialog">
+    <div class="dh">Ayarlar<div class="spacer"></div><button data-close>✕</button></div>
+    <div class="db">
+      <fieldset>
+        <legend>Thunderbird'den içe aktar</legend>
+        <div class="airow">
+          <button id="tbScan" style="white-space:nowrap">🔍 Thunderbird hesaplarını bul</button>
+          <input id="tbPath" placeholder="(isteğe bağlı) Profil klasörü yolu — otomatik bulunamazsa">
+        </div>
+        <div id="tbOut"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Posta sunucusu</legend>
+        <div class="radios">
+          <label><input type="radio" name="mb" value="graph"> Microsoft 365 / Exchange Online</label>
+          <label><input type="radio" name="mb" value="ews"> Şirket içi Exchange (EWS)</label>
+          <label><input type="radio" name="mb" value="demo"> Demo</label>
+        </div>
+        <div id="sGraph" class="grid2">
+          <div class="field"><label>Client ID (Entra uygulama kimliği)</label><input id="gClient" placeholder="00000000-0000-…"></div>
+          <div class="field"><label>Tenant</label><input id="gTenant" placeholder="common veya sirket.onmicrosoft.com"></div>
+          <div class="hint" style="grid-column: 1/-1">Entra ID'de bir uygulama kaydı gerekir (README'de adım adım anlatılıyor). Kaydedip <b>Microsoft ile giriş yap</b>'a basın.</div>
+          <div style="grid-column: 1/-1; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+            <button id="gLogin">Microsoft ile giriş yap</button><button id="gLogout">Oturumu kapat</button>
+          </div>
+          <div id="gCode" class="devcode" style="grid-column: 1/-1; display:none"></div>
+        </div>
+        <div id="sEws" class="grid2">
+          <div class="field"><label>E-posta adresi</label><input id="eEmail" placeholder="ad.soyad@sirket.com"></div>
+          <div class="field"><label>Kullanıcı adı (boşsa e-posta)</label><input id="eUser" placeholder="SIRKET\ad.soyad"></div>
+          <div class="field"><label>Şifre</label><input id="ePass" type="password" autocomplete="off"></div>
+          <div class="field"><label>Sunucu</label><input id="eServer" placeholder="mail.sirket.com"></div>
+          <label class="check"><input type="checkbox" id="eAuto"> Autodiscover kullan</label>
+          <label class="check"><input type="checkbox" id="eSsl"> SSL sertifikasını doğrula</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>AI</legend>
+        <div class="radios">
+          <label><input type="radio" name="ap" value="claude"> Claude API</label>
+          <label><input type="radio" name="ap" value="openai"> OpenAI</label>
+          <label><input type="radio" name="ap" value="ollama"> Yerel model (Ollama)</label>
+        </div>
+        <div id="sOpenAI" class="grid2">
+          <div class="field"><label>OpenAI API anahtarı</label><input id="oaKey" type="password" autocomplete="off" placeholder="sk-…"></div>
+          <div class="field"><label>Model</label><input id="oaModel" placeholder="gpt-6-luna"></div>
+          <div class="field" style="grid-column: 1/-1"><label>API adresi (OpenAI uyumlu başka bir sunucu kullanacaksanız değiştirin)</label><input id="oaBase" placeholder="https://api.openai.com/v1"></div>
+          <div class="hint" style="grid-column: 1/-1">AI özelliği kullanıldığında ilgili e-postanın metni OpenAI'a gönderilir. LM Studio gibi yerel bir sunucu için adresi örn. <code>http://localhost:1234/v1</code> yapın.</div>
+        </div>
+        <div id="sClaude" class="grid2">
+          <div class="field"><label>Anthropic API anahtarı</label><input id="clKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
+          <div class="field"><label>Model</label><input id="clModel" placeholder="claude-sonnet-5-5"></div>
+          <div class="hint" style="grid-column: 1/-1">AI özelliği kullanıldığında ilgili e-postanın metni Anthropic'e gönderilir.</div>
+        </div>
+        <div id="sOllama" class="grid2">
+          <div class="field"><label>Ollama adresi</label><input id="olUrl" placeholder="http://localhost:11434"></div>
+          <div class="field"><label>Model</label><input id="olModel" placeholder="llama3.1"></div>
+          <div class="hint" style="grid-column: 1/-1">Mailler bilgisayarınızdan çıkmaz. Modeli önce <code>ollama pull &lt;model&gt;</code> ile indirin.</div>
+        </div>
+        <div class="field"><label>AI yanıt dili</label><input id="aiLang" placeholder="Türkçe"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Görünüm</legend>
+        <label class="check"><input type="checkbox" id="uiClean"> Konu satırlarını sadeleştir: <i>RE:, FW:, YNT:, [DKIM Violation]</i> gibi önekleri sona taşı</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Akıllı arama ve "Postalara sor" (vektör dizini)</legend>
+        <div class="hint">Mailler parçalara bölünüp bu bilgisayardaki bir vektör veritabanında (ChromaDB) saklanır. Arama ve sorularda modele bütün posta kutusu değil, sadece en alakalı birkaç parça gönderilir; bu yüzden yerel modelle de hızlıdır.</div>
+        <div class="radios">
+          <label><input type="radio" name="ep" value="ollama"> Embedding: Ollama (yerel)</label>
+          <label><input type="radio" name="ep" value="openai"> Embedding: OpenAI</label>
+        </div>
+        <div class="grid2">
+          <div class="field" id="ixOlWrap"><label>Ollama embedding modeli</label><input id="ixOlModel" placeholder="bge-m3"></div>
+          <div class="field" id="ixOaWrap"><label>OpenAI embedding modeli</label><input id="ixOaModel" placeholder="text-embedding-3-small"></div>
+          <div class="field"><label>Klasör başına en fazla mail</label><input id="ixMax" type="number" min="50" step="50"></div>
+          <label class="check"><input type="checkbox" id="ixAll"> Tüm mailleri dizinle (sınırsız)</label>
+          <label class="check"><input type="checkbox" id="ixAuto"> Açılışta yeni mailleri dizine otomatik ekle</label>
+        </div>
+        <div class="hint" id="ixHint"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+          <button id="ixSync">Dizini güncelle</button><button id="ixStop">Durdur</button><button id="ixReset">Dizini sil</button>
+          <span class="hint" id="ixInfo"></span>
+        </div>
+      </fieldset>
+      <div class="hint">Ayarlar bu bilgisayarda <code>data/config.json</code> içinde saklanır (şifre ve API anahtarı dahil).</div>
+    </div>
+    <div class="df"><button data-close>Kapat</button><button class="primary" id="sSave">Kaydet</button></div>
+  </div>
+</div>
+
+<div id="ctx" class="ctx"></div>
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const S = {
+  folder: null, folders: [], items: [], offset: 0, hasMore: false, msg: null, query: "",
+  semantic: false, sel: new Set(), lastIdx: null, showHidden: false, cfg: null,
+  mode: null,            // 'msg' | 'brief' | 'rag'
+  aiText: "", lastRag: null, ix: null,
+};
+const PAGE = 40;
+
+// ---------- yardımcılar ----------
+async function api(path, opts = {}) {
+  const o = { headers: {}, ...opts };
+  if (o.body && typeof o.body !== "string") { o.body = JSON.stringify(o.body); o.headers["Content-Type"] = "application/json"; }
+  const r = await fetch(path, o);
+  let data = null; try { data = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error((data && data.error) || r.statusText); e.auth = data && data.auth_required; throw e; }
+  return data;
+}
+const post = (p, body) => api(p, { method: "POST", body: body || {} });
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+let toastT;
+function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = "none", err ? 6000 : 2500); }
+function fmtDate(iso) {
+  if (!iso) return ""; const d = new Date(iso), now = new Date();
+  if (isNaN(d)) return "";
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  if (now - d < 6 * 864e5) return d.toLocaleDateString("tr-TR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+const fmtFull = (iso) => iso ? new Date(iso).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" }) : "";
+// Basit markdown -> HTML (AI çıktısı için; önce kaçışlanır)
+function md(text) {
+  const lines = esc(text).split("\n"); let html = "", inList = false;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*(?!\s)(.+?)\*/g, "$1<i>$2</i>").replace(/`(.+?)`/g, "<code>$1</code>");
+  for (const raw of lines) {
+    const l = raw.trimEnd(); const m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (m) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inline(m[1])}</li>`; continue; }
+    if (inList) { html += "</ul>"; inList = false; }
+    const h = l.match(/^#{1,4}\s+(.*)$/);
+    if (h) html += `<h4>${inline(h[1])}</h4>`; else if (l.trim()) html += `<p>${inline(l)}</p>`;
+  }
+  return html + (inList ? "</ul>" : "");
+}
+// Konu sadeleştirme: "RE: [DKIM Violation] RE: Konu" -> "Konu" + [RE ×2 · DKIM Violation]
+const SUBJ_PREFIX = /^\s*(?:(?:re|r|fw|fwd|ynt|yan[ıi]t|cvp|[iİ]lt|[iİ]let|aw|wg|sv|vs|vb|tr|rv|enc|res|antw|ref)\s*(?:\[\d+\]|\(\d+\))?\s*[:：]|\[[^\]]{1,40}\]|\*{1,3}[^*]{1,30}\*{1,3})\s*/i;
+function splitSubject(subj) {
+  let main = subj || "", tags = [], m, guard = 0;
+  while ((m = main.match(SUBJ_PREFIX)) && guard++ < 20) {
+    tags.push(m[0].trim().replace(/[:：]$/, "").replace(/\s*(\[\d+\]|\(\d+\))$/, "").replace(/^\[|\]$/g, "").replace(/^\*+|\*+$/g, "").trim());
+    main = main.slice(m[0].length);
+  }
+  if (!main.trim()) return { main: subj || "", tags: [] };
+  const counts = [];
+  for (const t of tags) {
+    const k = /^(re|r|ynt|yan[ıi]t|cvp|aw|sv|vs|antw|res|ref)$/i.test(t) ? "RE" : /^(fw|fwd|[iİ]lt|[iİ]let|wg|vb|tr|rv|enc)$/i.test(t) ? "FW" : t;
+    const last = counts[counts.length - 1];
+    if (last && last.k === k) last.n++; else counts.push({ k, n: 1 });
+  }
+  return { main: main.trim(), tags: counts.map(c => c.n > 1 ? `${c.k} ×${c.n}` : c.k) };
+}
+function subjHTML(subj) {
+  if (!S.cfg || !S.cfg.ui || S.cfg.ui.clean_subjects === false) return esc(subj);
+  const { main, tags } = splitSubject(subj);
+  return esc(main) + (tags.length ? `<span class="stag" title="${esc(subj)}">${esc(tags.join(" · "))}</span>` : "");
+}
+const inInput = (e) => ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName);
+
+// ---------- durum ----------
+const PROVIDERS = { claude: "Claude", openai: "OpenAI", ollama: "Ollama" };
+async function loadStatus() {
+  const [st, cfg] = await Promise.all([api("/api/auth/status"), api("/api/config")]);
+  S.cfg = cfg;
+  const names = { graph: "Microsoft 365", ews: "Exchange", demo: "Demo" };
+  const b = $("#acctBadge");
+  if (st.authenticated) { b.className = "badge ok"; b.textContent = `${names[st.backend] || st.backend}: ${st.user || ""}`; }
+  else { b.className = "badge bad"; b.textContent = `${names[st.backend] || ""}: bağlı değil`; }
+  const ap = cfg.ai_provider;
+  $("#aiBadge").textContent = `AI: ${PROVIDERS[ap] || ap} · ${(cfg[ap] || {}).model || ""}`;
+  return st;
+}
+
+async function boot() {
+  let st;
+  try { st = await loadStatus(); } catch (e) { toast(e.message, true); return; }
+  if (!st.authenticated) {
+    $("#folders").innerHTML = ""; $("#listTools").innerHTML = ""; $("#ixStatus").innerHTML = "";
+    $("#list").innerHTML = `<div class="empty">${esc(st.config_error || st.error || "Bağlantı kurulmadı.")}<br><br><button onclick="openSettings()">Ayarları aç</button></div>`;
+    return;
+  }
+  await loadFolders();
+  await refreshIndex();
+  if (S.ix && S.ix.messages > 0 && S.cfg.index.auto_update && !S.ix.running) startSync(true);
+}
+
+// ---------- klasörler (gizleme dahil) ----------
+const hiddenIds = () => new Set(((S.cfg && S.cfg.hidden_folders) || {})[S.cfg && S.cfg.mail_backend] || []);
+async function loadFolders() {
+  try { S.folders = await api("/api/folders"); }
+  catch (e) { toast(e.message, true); if (e.auth) openSettings(); return; }
+  const hid = hiddenIds();
+  if (!S.folder || !S.folders.find(f => f.id === S.folder)) S.folder = (S.folders.find(f => f.is_inbox) || S.folders.find(f => !hid.has(f.id)) || S.folders[0] || {}).id;
+  renderFolders(); await loadList(true);
+}
+async function refreshCounts() { try { S.folders = await api("/api/folders"); renderFolders(); } catch {} }
+function renderFolders() {
+  const hid = hiddenIds();
+  const rows = S.folders.filter(f => S.showHidden || !hid.has(f.id) || f.id === S.folder).map(f => {
+    const h = hid.has(f.id);
+    return `<div class="folder ${f.id === S.folder && !S.semanticActive ? "active" : ""} ${h ? "isHidden" : ""}" data-id="${esc(f.id)}">
+      <span>${esc(f.name)}</span><span class="right">${f.unread ? `<span class="count">${f.unread}</span>` : ""}
+      <button class="hide" data-hide="${esc(f.id)}" title="${h ? "Menüde göster" : "Menüden gizle"}">${h ? "göster" : "gizle"}</button></span></div>`;
+  }).join("");
+  const n = S.folders.filter(f => hid.has(f.id)).length;
+  $("#folders").innerHTML = rows + (n ? `<div id="hiddenToggle">${S.showHidden ? "▾ Gizli klasörleri sakla" : `▸ Gizli klasörler (${n})`}</div>` : "");
+}
+$("#folders").onclick = async (e) => {
+  if (e.target.id === "hiddenToggle") { S.showHidden = !S.showHidden; return renderFolders(); }
+  const hb = e.target.closest("[data-hide]");
+  if (hb) {
+    e.stopPropagation();
+    const hid = hiddenIds(), id = hb.dataset.hide;
+    hid.has(id) ? hid.delete(id) : hid.add(id);
+    const list = [...hid];
+    try {
+      await post("/api/ui/hidden_folders", { folder_ids: list });
+      S.cfg.hidden_folders = { ...(S.cfg.hidden_folders || {}), [S.cfg.mail_backend]: list };
+      if (hid.has(id) && id === S.folder && !S.showHidden) { S.folder = (S.folders.find(f => f.is_inbox) || {}).id; loadList(true); }
+      renderFolders();
+    } catch (err) { toast(err.message, true); }
+    return;
+  }
+  const el = e.target.closest(".folder"); if (!el) return;
+  S.folder = el.dataset.id; S.query = ""; $("#search").value = ""; S.semanticActive = false;
+  renderFolders(); loadList(true);
+};
+
+// ---------- liste, arama, seçim ----------
+async function loadList(reset) {
+  if (reset) { S.offset = 0; S.items = []; S.sel.clear(); S.lastIdx = null; $("#list").innerHTML = `<div class="empty">Yükleniyor…</div>`; }
+  try {
+    if (S.semantic && S.query) {
+      S.semanticActive = true; renderFolders();
+      S.items = await api("/api/search/semantic?" + new URLSearchParams({ q: S.query, k: 30 }));
+      S.hasMore = false;
+    } else {
+      S.semanticActive = false;
+      if (!S.folder) return;
+      const q = new URLSearchParams({ folder_id: S.folder, offset: S.offset, limit: PAGE, q: S.query });
+      const items = await api("/api/messages?" + q);
+      S.items = reset ? items : S.items.concat(items); S.offset += items.length; S.hasMore = items.length === PAGE && !S.query;
+    }
+    renderList();
+  } catch (e) { $("#list").innerHTML = `<div class="empty">${esc(e.message)}</div>`; renderTools(); }
+}
+function renderList() {
+  renderTools();
+  if (!S.items.length) { $("#list").innerHTML = `<div class="empty">${S.query ? "Sonuç yok" : "Bu klasör boş"}</div>`; return; }
+  $("#list").innerHTML = S.items.map((m, i) => `
+    <div draggable="true" class="item ${m.is_read ? "" : "unread"} ${S.msg && S.msg.id === m.id ? "active" : ""} ${S.sel.has(m.id) ? "selected" : ""}" data-id="${esc(m.id)}" data-i="${i}">
+      <input type="checkbox" class="sel" ${S.sel.has(m.id) ? "checked" : ""} title="Seç (Ctrl/Shift ile çoklu)">
+      <div class="ib">
+        <div class="row1"><span class="from">${esc(m.from_name || m.from_email)}</span><span class="date">${m.has_attachments ? "📎 " : ""}${fmtDate(m.date)}</span></div>
+        <div class="subj" title="${esc(m.subject)}">${subjHTML(m.subject)}</div>
+        ${m.folder ? `<div class="prev"><span class="ftag">📁 ${esc(m.folder)}</span>${esc(m.preview || "")}</div>` : m.preview ? `<div class="prev">${esc(m.preview)}</div>` : ""}
+      </div>
+    </div>`).join("") + (S.hasMore ? `<div class="more"><button id="moreBtn">Daha fazla yükle</button></div>` : "");
+}
+function renderTools() {
+  const n = S.sel.size, all = S.items.length && n === S.items.length;
+  let h = `<input type="checkbox" id="selAll" ${all ? "checked" : ""} title="Tümünü seç">`;
+  if (n) h += `<span class="n">${n} seçili</span>
+    <button id="bRead">Okundu</button><button id="bUnread">Okunmadı</button><button id="bMove">📁 Taşı</button><button id="bDel">🗑 Sil</button><button id="bClear">✕</button>`;
+  else h += `<span>${S.semanticActive ? `✨ “${esc(S.query)}” için anlamsal sonuçlar` : `${S.items.length}${S.hasMore ? "+" : ""} mail · Ctrl/Shift ile çoklu seçim`}</span>`;
+  $("#listTools").innerHTML = h;
+}
+function toggleSel(id, on) { (on ?? !S.sel.has(id)) ? S.sel.add(id) : S.sel.delete(id); }
+$("#list").onclick = (e) => {
+  if (e.target.id === "moreBtn") return loadList(false);
+  const el = e.target.closest(".item"); if (!el) return;
+  const id = el.dataset.id, i = +el.dataset.i;
+  const isBox = e.target.classList.contains("sel");
+  if (e.shiftKey && S.lastIdx !== null) {
+    e.preventDefault();
+    const [a, b] = [Math.min(S.lastIdx, i), Math.max(S.lastIdx, i)];
+    for (let k = a; k <= b; k++) S.sel.add(S.items[k].id);
+    return renderList();
+  }
+  if (isBox || e.ctrlKey || e.metaKey) { toggleSel(id); S.lastIdx = i; return renderList(); }
+  S.sel.clear(); S.lastIdx = i; openMessage(id);
+};
+$("#listTools").onclick = async (e) => {
+  const t = e.target;
+  if (t.id === "selAll") { if (t.checked) S.items.forEach(m => S.sel.add(m.id)); else S.sel.clear(); return renderList(); }
+  if (t.id === "bClear") { S.sel.clear(); return renderList(); }
+  if (t.id === "bDel") return bulkDelete();
+  if (t.id === "bRead" || t.id === "bUnread") return bulkRead([...S.sel], t.id === "bRead");
+  if (t.id === "bMove") { const r = t.getBoundingClientRect(); return showMovePicker([...S.sel], r.left, r.bottom + 4); }
+};
+async function bulkRead(ids, is_read) {
+  try {
+    const r = await post("/api/messages/read", { ids, is_read });
+    const set = new Set(ids);
+    S.items.forEach(m => { if (set.has(m.id)) m.is_read = is_read; });
+    S.sel.clear(); renderList(); refreshCounts();
+    toast(`${r.ok} mail ${is_read ? "okundu" : "okunmadı"} olarak işaretlendi` + (r.failed ? ` (${r.failed} başarısız)` : ""), !!r.failed);
+  } catch (err) { toast(err.message, true); }
+}
+async function bulkDelete() {
+  const ids = [...S.sel]; if (!ids.length) return;
+  $("#listTools").innerHTML = `<span class="spinner"></span> ${ids.length} mail siliniyor…`;
+  try {
+    const r = await post("/api/messages/delete", { ids });
+    S.items = S.items.filter(m => !S.sel.has(m.id));
+    if (S.msg && S.sel.has(S.msg.id)) closeReader();
+    S.sel.clear(); renderList(); refreshCounts();
+    toast(`${r.ok} mail Silinmiş Öğeler'e taşındı` + (r.failed ? ` · ${r.failed} başarısız: ${r.errors[0]}` : ""), !!r.failed);
+  } catch (err) { toast(err.message, true); renderList(); }
+}
+document.addEventListener("keydown", (e) => {
+  if (inInput(e) || document.querySelector(".modal.open")) return;
+  if (e.key === "Delete") { if (S.sel.size) bulkDelete(); else if (S.msg && S.mode === "msg") $("#aDelete").click(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && S.items.length) { e.preventDefault(); S.items.forEach(m => S.sel.add(m.id)); renderList(); }
+});
+
+let searchT;
+$("#search").oninput = (e) => {
+  if (S.semantic) { if (!e.target.value.trim() && S.query) { S.query = ""; loadList(true); } return; } // anlamsal: Enter ile
+  clearTimeout(searchT); searchT = setTimeout(() => { S.query = e.target.value.trim(); loadList(true); }, 400);
+};
+$("#search").onkeydown = (e) => { if (e.key === "Enter" && S.semantic) { S.query = e.target.value.trim(); loadList(true); } };
+$("#btnSemantic").onclick = () => {
+  S.semantic = !S.semantic;
+  $("#btnSemantic").classList.toggle("on", S.semantic);
+  $("#search").placeholder = S.semantic ? "✨ Akıllı arama: anlatın ve Enter'a basın (tüm klasörler)…" : "Bu klasörde ara…";
+  S.query = $("#search").value.trim(); $("#search").focus();
+  if (S.query) loadList(true); else if (!S.semantic && S.semanticActive) loadList(true);
+  renderIndex();
+};
+$("#btnRefresh").onclick = () => loadFolders();
+
+// ---------- okuma ----------
+function setReader(mode) {
+  S.mode = mode;
+  $("#ragOpts").style.display = mode === "rag" ? "flex" : "none";
+  if (mode === "rag") { const p = ragPrefs(); const v = p.mode || "answer";
+    document.querySelector(`input[name=rm][value=${v}]`).checked = true; $("#ragK").value = p.k || "6"; }
+  $("#readerEmpty").style.display = "none"; $("#readerBody").style.display = "flex";
+  document.querySelector(".actions").style.display = mode === "msg" ? "" : "none";
+  $("#aiPanel").style.maxHeight = mode === "msg" ? "" : "75vh";
+  $("#askInput").placeholder = { msg: "Bu mesaj hakkında AI'a sor… (örn. Benden ne istiyor?)",
+    brief: "Son mesajlar hakkında sor… (örn. Kimler cevap bekliyor?)",
+    rag: "Postalarınıza sorun… (örn. Ayşe bütçe onayını ne zamana kadar istemişti?)" }[mode];
+}
+function closeReader() { S.msg = null; S.mode = null; $("#readerBody").style.display = "none"; $("#readerEmpty").style.display = ""; }
+async function openMessage(id) {
+  let m;
+  try { m = await api("/api/message?id=" + encodeURIComponent(id)); } catch (e) { return toast(e.message, true); }
+  S.msg = m; closeAI(); setReader("msg");
+  $("#rSubj").innerHTML = subjHTML(m.subject); $("#rSubj").title = m.subject;
+  $("#rMeta").innerHTML = `<b>${esc(m.from_name || m.from_email)}</b> &lt;${esc(m.from_email)}&gt; · ${esc(fmtFull(m.date))}<br>Kime: ${esc(m.to)}${m.cc ? `<br>Bilgi: ${esc(m.cc)}` : ""}`;
+  const att = m.attachments || [], shown = att.slice(0, 6);
+  $("#rAttach").textContent = (att.length ? "📎 " + shown.join(" · ") + (att.length > 6 ? ` ve ${att.length - 6} dosya daha` : "") : "") +
+    (m.inline_count ? `${att.length ? "   " : ""}🖼 ${m.inline_count} satır içi görsel` : "");
+  $("#rAttach").title = att.join("\n");
+  const base = `<base target="_blank"><meta charset="utf-8"><style>html,body{max-width:100%}body{font:14px/1.5 system-ui,sans-serif;color:#1d2329;margin:16px 18px;word-wrap:break-word}img{max-width:100%;height:auto}</style>`;
+  $("#mailFrame").srcdoc = m.body_type === "html" ? base + m.body : base + `<pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(m.body)}</pre>`;
+  const empty = !(m.body_text || "").trim();
+  $("#plainBox").innerHTML = `<pre class="plainview">${empty ? `<span style="color:var(--muted)">Bu mailin gövdesinde metin bulunamadı${m.body_type === "html" ? ` (HTML ${m.raw_html_length || 0} karakter)` : ""}.</span>` : esc(m.body_text)}${m.body_type === "html" ? `\n\n<a href="/api/message/source?id=${encodeURIComponent(m.id)}" target="_blank" style="font-size:12px">HTML kaynağını göster</a>` : ""}</pre>`;
+  showPlain(S.plain || (empty && m.body_type === "html"));
+  const li = S.items.find(x => x.id === id);
+  if (li && !li.is_read) {
+    li.is_read = true; renderList();
+    post("/api/message/read", { id, is_read: true }).then(refreshCounts).catch(() => {});
+  } else renderList();
+}
+function showPlain(on) {
+  $("#mailFrame").style.display = on ? "none" : ""; $("#plainBox").style.display = on ? "block" : "none";
+  $("#aPlain").textContent = on ? "🌐 HTML görünüm" : "📄 Düz metin";
+}
+$("#aPlain").onclick = () => { S.plain = $("#plainBox").style.display !== "block"; showPlain(S.plain); };
+$("#aUnread").onclick = async () => {
+  try { await post("/api/message/read", { id: S.msg.id, is_read: false }); const li = S.items.find(x => x.id === S.msg.id); if (li) li.is_read = false; renderList(); refreshCounts(); toast("Okunmadı olarak işaretlendi"); }
+  catch (e) { toast(e.message, true); }
+};
+$("#aDelete").onclick = async () => {
+  try { await post("/api/message/delete", { id: S.msg.id }); S.items = S.items.filter(x => x.id !== S.msg.id); closeReader(); renderList(); refreshCounts(); toast("Silinmiş Öğeler'e taşındı"); }
+  catch (e) { toast(e.message, true); }
+};
+
+// ---------- AI paneli ----------
+function openAI(title, kind) {
+  $("#aiTitle").textContent = title; $("#aiPanel").classList.remove("hidden");
+  $("#aiUse").style.display = kind === "draft" ? "" : "none";
+  $("#aiRefresh").style.display = kind === "brief" ? "" : "none";
+  $("#aiMeta").textContent = "";
+}
+function closeAI() { $("#aiPanel").classList.add("hidden"); $("#aiOut").innerHTML = ""; $("#aiMeta").textContent = ""; S.aiText = ""; }
+const thinking = (msg = "AI düşünüyor…") => $("#aiOut").innerHTML = `<span class="spinner"></span>${esc(msg)}`;
+async function runAI(title, kind, path, body, render) {
+  openAI(title, kind); thinking();
+  try {
+    const r = await post(path, body); S.aiText = r.text;
+    if (render) render(r);
+    else $("#aiOut").innerHTML = kind === "draft" ? `<pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(r.text)}</pre>` : md(r.text);
+  } catch (e) { $("#aiOut").innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; }
+}
+$("#aSum").onclick = () => runAI("✨ Özet", "sum", "/api/ai/summarize", { id: S.msg.id });
+$("#aThread").onclick = () => runAI("✨ Zincir özeti", "sum", "/api/ai/thread", { id: S.msg.id });
+$("#aDraft").onclick = () => {
+  const instr = prompt("Yanıt nasıl olsun? (boş bırakabilirsiniz)\nörn: kabul et, perşembe uygunum de, kısa tut", "");
+  if (instr === null) return;
+  runAI("✨ Yanıt önerisi", "draft", "/api/ai/reply", { id: S.msg.id, instruction: instr });
+};
+$("#askInput").onkeydown = (e) => { if (e.key === "Enter") $("#askBtn").click(); };
+$("#aiClose").onclick = closeAI;
+$("#aiCopy").onclick = () => { navigator.clipboard.writeText(S.aiText || "").then(() => toast("Kopyalandı")); };
+$("#aiUse").onclick = () => openCompose("reply", S.aiText);
+// Kaynak / atıf tıklamaları
+$("#aiOut").onclick = (e) => {
+  const o = e.target.closest("[data-open]"); if (o) return openMessage(o.dataset.open);
+  const c = e.target.closest("[data-cite]");
+  if (c) { const src = document.querySelector(`#aiOut [data-n="${c.dataset.cite}"]`); if (src) openMessage(src.dataset.open); }
+};
+$("#askBtn").onclick = () => {
+  const q = $("#askInput").value.trim(); if (!q) return; $("#askInput").value = "";
+  if (S.mode === "rag") return askRag(q);
+  if (S.mode === "msg" && S.msg) runAI("✨ " + q, "ask", "/api/ai/ask", { question: q, id: S.msg.id });
+  else runAI("✨ " + q, "ask", "/api/ai/ask", { question: q, all_recent: true });
+};
+
+// ---------- Brifing (önbellekli) ----------
+function renderBrief(r) {
+  S.aiText = r.text;
+  $("#aiMeta").textContent = r.created_at ? `${fmtFull(r.created_at)} tarihinde ${r.count} mailden oluşturuldu · yeniden oluşturmak için ↻ Yenile` : "";
+  const list = (r.messages || []).map(m => `<a class="src" data-open="${esc(m.id)}">${subjHTML(m.subject || "(konu yok)")} <small>— ${esc(m.from_name || "")}</small></a>`).join("");
+  $("#aiOut").innerHTML = md(r.text) + (list ? `<div class="srchead">Brifinge dahil mailler</div>${list}` : "");
+}
+async function showBrief() {
+  S.msg = null; renderList(); setReader("brief");
+  $("#rSubj").textContent = "Brifing"; $("#rAttach").textContent = "";
+  $("#rMeta").textContent = "Tüm klasörlerdeki en yeni 15 mesaj (Gönderilmiş, Taslaklar, Silinmiş, Gereksiz ve Giden Kutusu hariç)";
+  $("#mailFrame").srcdoc = `<body style="font:14px system-ui;color:#6b7480;margin:18px">Brifing aşağıdaki panelde.</body>`; showPlain(false);
+  openAI("✨ Brifing", "brief"); thinking("Kayıtlı brifing yükleniyor…");
+  try {
+    const r = await api("/api/ai/briefing");
+    if (r.text) renderBrief(r); else await generateBrief();
+  } catch (e) { $("#aiOut").innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; }
+}
+async function generateBrief() {
+  thinking("Son 15 mail AI tarafından okunuyor…");
+  try { renderBrief(await post("/api/ai/briefing", { limit: 15 })); }
+  catch (e) { $("#aiOut").innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; }
+}
+$("#btnBrief").onclick = showBrief;
+$("#aiRefresh").onclick = generateBrief;
+
+// ---------- Postalara sor (RAG) ----------
+function renderRag(r) {
+  S.aiText = r.text;
+  let html = md(r.text).replace(/\[(\d+)\]/g, '<span class="cite" data-cite="$1">[$1]</span>');
+  if (r.sources && r.sources.length) html += `<div class="srchead">Kaynaklar</div>` + r.sources.map(s =>
+    `<a class="src" data-n="${s.n}" data-open="${esc(s.id)}"><b>[${s.n}]</b> ${subjHTML(s.subject || "(konu yok)")} <small>— ${esc(s.from_name || s.from_email)} · ${esc(fmtFull(s.date))} · 📁 ${esc(s.folder)}</small></a>`).join("");
+  $("#aiOut").innerHTML = html;
+  S.lastRag = { q: r.q, html, text: r.text };
+}
+function renderRagResults(r) {
+  const res = r.results || [];
+  S.aiText = res.map((m, i) => `${i + 1}. ${m.subject} — ${m.from_name || m.from_email} (${(m.date || "").slice(0, 10)})`).join("\n");
+  const html = res.length ? `<div class="aimeta" style="padding:0 0 4px">${res.length} mail bulundu (benzerliğe göre sıralı, AI kullanılmadı)</div>` + res.map(m =>
+    `<a class="src" data-open="${esc(m.id)}"><span class="score" title="benzerlik ${m.score}"><i style="width:${Math.max(5, Math.round(m.score * 100))}%"></i></span><b>${subjHTML(m.subject)}</b>
+      <small>— ${esc(m.from_name || m.from_email)} · ${esc(fmtFull(m.date))} · 📁 ${esc(m.folder)}</small>
+      <span class="snip">${esc(m.preview)}${m.preview && m.preview.length >= 400 ? "…" : ""}</span></a>`).join("")
+    : `<p>Dizinde ilgili mail bulunamadı.</p>`;
+  $("#aiOut").innerHTML = html;
+  S.lastRag = { q: r.q, html, text: S.aiText };
+}
+const ragPrefs = () => { try { return JSON.parse(localStorage.getItem("kevok.rag") || "{}"); } catch { return {}; } };
+function saveRagPrefs() { try { localStorage.setItem("kevok.rag", JSON.stringify({ mode: radio("rm"), k: $("#ragK").value })); } catch {} }
+document.querySelectorAll("input[name=rm]").forEach(r => r.onchange = () => { saveRagPrefs(); if (S.lastRag && S.lastRag.q) askRag(S.lastRag.q); });
+$("#ragK").onchange = () => { saveRagPrefs(); if (S.lastRag && S.lastRag.q) askRag(S.lastRag.q); };
+async function askRag(q) {
+  const mode = radio("rm") || "answer", k = +$("#ragK").value || 6;
+  $("#aiTitle").textContent = (mode === "results" ? "🔎 " : "✨ ") + q; $("#aiMeta").textContent = "";
+  thinking(mode === "results" ? "Vektör dizininde aranıyor…" : "İlgili mailler aranıyor ve AI cevaplıyor…");
+  try {
+    const r = await post("/api/ai/rag", { question: q, mode, k }); r.q = q;
+    mode === "results" ? renderRagResults(r) : renderRag(r);
+  } catch (e) { $("#aiOut").innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; }
+}
+$("#btnRag").onclick = () => {
+  S.msg = null; renderList(); setReader("rag");
+  $("#rSubj").textContent = "Postalara sor"; $("#rAttach").textContent = "";
+  $("#rMeta").textContent = S.ix && S.ix.messages ? `Dizindeki ${S.ix.messages} mail arasında arar; cevapta kaynak mailler gösterilir.` : "Önce arama dizinini oluşturun (liste üstündeki “dizini oluştur” ya da Ayarlar).";
+  $("#mailFrame").srcdoc = `<body style="font:14px system-ui;color:#6b7480;margin:18px">Cevaplar aşağıdaki panelde. Kaynak maile tıklayınca açılır.</body>`; showPlain(false);
+  openAI(S.lastRag ? "✨ " + S.lastRag.q : "✨ Postalara sor", "rag");
+  $("#aiOut").innerHTML = S.lastRag ? S.lastRag.html : `<p class="hint">Örnekler: “Test ortamı erişimi kimde?”, “Geçen ay fatura hakkında kim yazdı?”, “Ayşe hangi tarihe kadar onay istedi?”</p>`;
+  $("#askInput").focus();
+};
+
+// ---------- Vektör dizini durumu ----------
+let ixPoll;
+async function refreshIndex() {
+  try { S.ix = await api("/api/index/status"); } catch (e) { S.ix = { error: e.message, messages: 0 }; }
+  renderIndex();
+  clearTimeout(ixPoll);
+  if (S.ix.running) ixPoll = setTimeout(refreshIndex, 1500);
+}
+function renderIndex() {
+  const ix = S.ix || {}; let h;
+  if (ix.running) h = `<span class="spinner"></span> ${esc(ixProgress(ix))} · <a data-ix="stop">durdur</a>`;
+  else if (ix.error && !ix.messages) h = `🧠 <span class="warn" title="${esc(ix.error)}">Dizin: ${esc(ix.error)}</span> <a data-ix="sync">tekrar dene</a>`;
+  else if (!ix.messages) h = `🧠 Akıllı arama için dizin yok · <a data-ix="sync">dizini oluştur</a>`;
+  else h = `🧠 Dizinde ${ix.messages} mail${ix.error ? ` · <span class="warn" title="${esc(ix.error)}">son güncelleme hata verdi</span>` : ""} · <a data-ix="sync">güncelle</a>`;
+  $("#ixStatus").innerHTML = h;
+  const info = $("#ixInfo");
+  if (info) info.textContent = ix.running ? ixProgress(ix) : `${ix.messages || 0} mail, ${ix.chunks || 0} parça${ix.last_sync ? " · son: " + fmtFull(ix.last_sync) : ""}${ix.error ? " · hata: " + ix.error : ""}`;
+}
+function ixProgress(ix) {
+  let t = `Dizinleniyor${ix.folder ? ": " + ix.folder : ""} · ${ix.added} yeni`;
+  if (ix.total) {
+    const pct = Math.min(100, Math.round(100 * ix.scanned / ix.total));
+    t += ` · %${pct} (${ix.scanned}/${ix.total})`;
+    const el = ix.started_at ? Date.now() / 1000 - ix.started_at : 0;
+    if (ix.added > 20 && el > 20 && pct < 100) {
+      const rate = ix.scanned / el, rem = (ix.total - ix.scanned) / rate;  // en kötü durum tahmini
+      t += ` · ~${rem > 5400 ? Math.round(rem / 3600) + " sa" : Math.max(1, Math.round(rem / 60)) + " dk"} kaldı`;
+    }
+  }
+  return t;
+}
+async function startSync(silent) {
+  const cfg = S.cfg || {};
+  if (!silent && cfg.index && cfg.index.embed_provider === "openai" && !(S.ix && S.ix.messages)) {
+    if (!confirm("Dizin oluşturulurken maillerinizin metni embedding için OpenAI'a gönderilecek. Devam edilsin mi?")) return;
+  }
+  try { await post("/api/index/sync"); } catch (e) { if (!silent) toast(e.message, true); }
+  refreshIndex();
+}
+async function ixAction(a) {
+  if (a === "sync") return startSync(false);
+  if (a === "stop") { await post("/api/index/stop").catch(() => {}); return refreshIndex(); }
+  if (a === "reset") {
+    if (!confirm("Arama dizini silinsin mi? (Mailleriniz silinmez, sadece yerel dizin.)")) return;
+    try { await post("/api/index/reset"); toast("Dizin silindi"); } catch (e) { toast(e.message, true); }
+    return refreshIndex();
+  }
+}
+$("#ixStatus").onclick = (e) => { const a = e.target.closest("[data-ix]"); if (a) ixAction(a.dataset.ix); };
+$("#ixSync").onclick = async () => { await saveSettings().catch(() => {}); ixAction("sync"); };
+$("#ixStop").onclick = () => ixAction("stop");
+$("#ixAll").onchange = () => { $("#ixMax").disabled = $("#ixAll").checked; };
+$("#ixReset").onclick = () => ixAction("reset");
+
+// ---------- yazma ----------
+let composeMode = "new", replyAll = false;
+function openCompose(mode, body = "", all = false) {
+  composeMode = mode; replyAll = all;
+  const isReply = mode === "reply", isFwd = mode === "forward";
+  $("#cTitle").textContent = isReply ? (all ? "Tümünü yanıtla" : "Yanıtla") : isFwd ? "İlet" : "Yeni posta";
+  $("#cTo").value = isReply ? (S.msg.from_email + (all && S.msg.to ? ", " + S.msg.to : "")) : "";
+  $("#cCc").value = isReply && all ? (S.msg.cc || "") : "";
+  $("#cSubj").value = isReply ? "RE: " + S.msg.subject : isFwd ? "FW: " + S.msg.subject : "";
+  [$("#cTo"), $("#cCc")].forEach(el => el.disabled = isReply);
+  $("#cSubj").disabled = isReply || isFwd;
+  $("#cBody").value = body; $("#cInstr").value = "";
+  $("#cBody").placeholder = isFwd ? "İletiye eklemek istediğiniz not (isteğe bağlı). Orijinal mail ve ekleri otomatik eklenir." : "";
+  $("#cDraft").style.display = isReply ? "" : "none";
+  $("#composeModal").classList.add("open"); (isReply ? $("#cBody") : $("#cTo")).focus();
+}
+$("#btnCompose").onclick = () => openCompose("new");
+$("#aReply").onclick = () => openCompose("reply", "", false);
+$("#aReplyAll").onclick = () => openCompose("reply", "", true);
+$("#aForward").onclick = () => openCompose("forward");
+$("#aMove").onclick = (e) => { const r = e.target.getBoundingClientRect(); showMovePicker([S.msg.id], r.left, r.bottom + 4); };
+
+// ---------- Sağ tık menüsü, klasöre taşıma, sürükle-bırak ----------
+const ctx = $("#ctx");
+function hideCtx() { ctx.style.display = "none"; ctx.dataset.ids = ""; }
+function placeCtx(x, y) {
+  ctx.style.display = "block"; ctx.style.left = "0px"; ctx.style.top = "0px";
+  const r = ctx.getBoundingClientRect();
+  ctx.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 8)) + "px";
+  ctx.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 8)) + "px";
+}
+function menuHTML(ids) {
+  const one = ids.length === 1;
+  const it = (act, label, key = "", cls = "") => `<div class="mi ${cls}" data-act="${act}"><span>${label}</span><span class="k">${key}</span></div>`;
+  return (one ? it("open", "Aç") + it("reply", "↩ Yanıtla") + it("replyAll", "↩↩ Tümünü yanıtla") + it("forward", "↪ İlet")
+              : `<div class="mi muted">${ids.length} mail seçili</div>`)
+    + `<div class="sep"></div>` + it("read", "Okundu olarak işaretle") + it("unread", "Okunmadı olarak işaretle")
+    + it("move", "📁 Klasöre taşı…", "▸")
+    + (one ? `<div class="sep"></div>` + it("sum", "✨ Özetle") + it("thread", "✨ Zinciri özetle") : "")
+    + `<div class="sep"></div>` + it("delete", "🗑 Sil", "Del", "danger");
+}
+$("#list").oncontextmenu = (e) => {
+  const el = e.target.closest(".item"); if (!el) return;
+  e.preventDefault();
+  const id = el.dataset.id;
+  if (!S.sel.has(id)) { S.sel.clear(); S.sel.add(id); S.lastIdx = +el.dataset.i; renderList(); }
+  const ids = [...S.sel];
+  ctx.dataset.ids = JSON.stringify(ids); ctx.innerHTML = menuHTML(ids); placeCtx(e.clientX, e.clientY);
+};
+function showMovePicker(ids, x, y) {
+  const cur = S.semanticActive ? null : S.folder, hid = hiddenIds();
+  const opts = S.folders.filter(f => f.id !== cur).sort((a, b) => hid.has(a.id) - hid.has(b.id));
+  ctx.dataset.ids = JSON.stringify(ids);
+  ctx.innerHTML = `<input id="ctxFilter" placeholder="Klasör ara…"><div class="fl">${opts.map(f =>
+    `<div class="mi" data-move="${esc(f.id)}" data-name="${esc(f.name.toLowerCase())}"><span>${esc(f.name)}</span></div>`).join("") || '<div class="mi muted">Başka klasör yok</div>'}</div>`;
+  placeCtx(x, y); $("#ctxFilter").focus();
+  $("#ctxFilter").oninput = (e) => { const q = e.target.value.toLowerCase(); ctx.querySelectorAll("[data-move]").forEach(m => m.style.display = m.dataset.name.includes(q) ? "" : "none"); };
+  $("#ctxFilter").onkeydown = (e) => { if (e.key === "Enter") { const first = [...ctx.querySelectorAll("[data-move]")].find(m => m.style.display !== "none"); if (first) first.click(); } };
+}
+async function moveIds(ids, fid) {
+  const f = S.folders.find(x => x.id === fid) || {};
+  try {
+    const r = await post("/api/messages/move", { ids, folder_id: fid });
+    const set = new Set(ids);
+    S.items = S.items.filter(m => !set.has(m.id));
+    if (S.msg && set.has(S.msg.id)) closeReader();
+    S.sel.clear(); renderList(); refreshCounts();
+    toast(`${r.ok} mail “${f.name || "klasör"}” klasörüne taşındı` + (r.failed ? ` · ${r.failed} başarısız: ${r.errors[0]}` : ""), !!r.failed);
+  } catch (err) { toast(err.message, true); }
+}
+ctx.onclick = async (e) => {
+  const ids = JSON.parse(ctx.dataset.ids || "[]");
+  const mv = e.target.closest("[data-move]");
+  if (mv) { hideCtx(); return moveIds(ids, mv.dataset.move); }
+  const mi = e.target.closest("[data-act]"); if (!mi) return;
+  const act = mi.dataset.act;
+  if (act === "move") { const r = ctx.getBoundingClientRect(); return showMovePicker(ids, r.left, r.top); }
+  hideCtx();
+  if (act === "read" || act === "unread") return bulkRead(ids, act === "read");
+  if (act === "delete") { S.sel = new Set(ids); return bulkDelete(); }
+  await openMessage(ids[0]);
+  if (act === "reply") openCompose("reply");
+  else if (act === "replyAll") openCompose("reply", "", true);
+  else if (act === "forward") openCompose("forward");
+  else if (act === "sum") $("#aSum").click();
+  else if (act === "thread") $("#aThread").click();
+};
+document.addEventListener("mousedown", (e) => { if (ctx.style.display === "block" && !ctx.contains(e.target)) hideCtx(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideCtx(); });
+$("#list").addEventListener("scroll", hideCtx); window.addEventListener("blur", hideCtx);
+
+// Sürükle-bırak: mailleri sol menüdeki klasöre bırak
+$("#list").ondragstart = (e) => {
+  const el = e.target.closest(".item"); if (!el) return;
+  if (!S.sel.has(el.dataset.id)) { S.sel.clear(); S.sel.add(el.dataset.id); renderTools(); }
+  e.dataTransfer.setData("application/x-kevok-ids", JSON.stringify([...S.sel]));
+  e.dataTransfer.effectAllowed = "move";
+};
+$("#folders").ondragover = (e) => {
+  const f = e.target.closest(".folder"); if (!f || !e.dataTransfer.types.includes("application/x-kevok-ids")) return;
+  e.preventDefault(); document.querySelectorAll(".folder.drop").forEach(x => x !== f && x.classList.remove("drop")); f.classList.add("drop");
+};
+$("#folders").ondragleave = (e) => { const f = e.target.closest(".folder"); if (f && !f.contains(e.relatedTarget)) f.classList.remove("drop"); };
+$("#folders").ondrop = (e) => {
+  const f = e.target.closest(".folder"); document.querySelectorAll(".folder.drop").forEach(x => x.classList.remove("drop"));
+  if (!f) return; e.preventDefault();
+  const ids = JSON.parse(e.dataTransfer.getData("application/x-kevok-ids") || "[]");
+  if (ids.length && f.dataset.id !== S.folder) moveIds(ids, f.dataset.id);
+};
+async function aiInto(btn, path, body) {
+  btn.disabled = true; const old = btn.textContent; btn.innerHTML = `<span class="spinner"></span>…`;
+  try { const r = await post(path, body); $("#cBody").value = r.text; } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+$("#cImprove").onclick = () => { const t = $("#cBody").value.trim(); if (!t) return toast("Önce bir şeyler yazın", true); aiInto($("#cImprove"), "/api/ai/improve", { text: t, instruction: $("#cInstr").value }); };
+$("#cDraft").onclick = () => aiInto($("#cDraft"), "/api/ai/reply", { id: S.msg.id, instruction: $("#cInstr").value });
+$("#cSend").onclick = async () => {
+  const btn = $("#cSend"); btn.disabled = true;
+  try {
+    if (composeMode === "reply") await post("/api/reply", { id: S.msg.id, body: $("#cBody").value, reply_all: replyAll });
+    else if (composeMode === "forward") await post("/api/forward", { id: S.msg.id, to: $("#cTo").value, cc: $("#cCc").value, body: $("#cBody").value });
+    else await post("/api/send", { to: $("#cTo").value, cc: $("#cCc").value, subject: $("#cSubj").value, body: $("#cBody").value });
+    $("#composeModal").classList.remove("open"); toast("Gönderildi ✓");
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+};
+
+// ---------- ayarlar ----------
+const radio = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
+function syncSettingsVisibility() {
+  const mbv = radio("mb"), ap = radio("ap"), ep = radio("ep");
+  $("#sGraph").style.display = mbv === "graph" ? "" : "none"; $("#sEws").style.display = mbv === "ews" ? "" : "none";
+  $("#sClaude").style.display = ap === "claude" ? "" : "none"; $("#sOllama").style.display = ap === "ollama" ? "" : "none";
+  $("#sOpenAI").style.display = ap === "openai" ? "" : "none";
+  $("#ixOlWrap").style.display = ep === "ollama" ? "" : "none"; $("#ixOaWrap").style.display = ep === "openai" ? "" : "none";
+  $("#ixHint").innerHTML = ep === "openai"
+    ? "Embedding için yukarıdaki AI bölümündeki OpenAI anahtarı ve adresi kullanılır. Dizinlenen maillerin metni OpenAI'a gönderilir."
+    : "Ollama adresi AI bölümünden alınır. Modeli önce indirin: <code>ollama pull bge-m3</code> (çok dilli, Türkçe için iyi). Mailler bilgisayardan çıkmaz.";
+}
+document.querySelectorAll("input[name=mb], input[name=ap], input[name=ep]").forEach(r => r.onchange = syncSettingsVisibility);
+async function openSettings() {
+  const c = S.cfg || await api("/api/config");
+  document.querySelector(`input[name=mb][value=${c.mail_backend}]`).checked = true;
+  document.querySelector(`input[name=ap][value=${c.ai_provider}]`).checked = true;
+  document.querySelector(`input[name=ep][value=${c.index.embed_provider}]`).checked = true;
+  $("#gClient").value = c.graph.client_id; $("#gTenant").value = c.graph.tenant;
+  $("#eEmail").value = c.ews.email; $("#eUser").value = c.ews.username; $("#ePass").value = c.ews.password; $("#eServer").value = c.ews.server;
+  $("#eAuto").checked = !!c.ews.autodiscover; $("#eSsl").checked = c.ews.verify_ssl !== false;
+  $("#clKey").value = c.claude.api_key; $("#clModel").value = c.claude.model;
+  $("#oaKey").value = c.openai.api_key; $("#oaModel").value = c.openai.model; $("#oaBase").value = c.openai.base_url;
+  $("#olUrl").value = c.ollama.url; $("#olModel").value = c.ollama.model; $("#aiLang").value = c.ai_language;
+  $("#ixOlModel").value = c.index.ollama_model; $("#ixOaModel").value = c.index.openai_model;
+  $("#uiClean").checked = !c.ui || c.ui.clean_subjects !== false;
+  $("#ixAll").checked = !c.index.max_per_folder; $("#ixMax").value = c.index.max_per_folder || 500; $("#ixMax").disabled = $("#ixAll").checked; $("#ixAuto").checked = !!c.index.auto_update;
+  $("#gCode").style.display = "none"; $("#tbOut").innerHTML = "";
+  syncSettingsVisibility(); renderIndex(); $("#settingsModal").classList.add("open");
+}
+window.openSettings = openSettings;
+function collectSettings() {
+  return {
+    mail_backend: radio("mb"), ai_provider: radio("ap"),
+    graph: { client_id: $("#gClient").value.trim(), tenant: $("#gTenant").value.trim() || "common" },
+    ews: { email: $("#eEmail").value.trim(), username: $("#eUser").value.trim(), password: $("#ePass").value, server: $("#eServer").value.trim(), autodiscover: $("#eAuto").checked, verify_ssl: $("#eSsl").checked },
+    claude: { api_key: $("#clKey").value.trim(), model: $("#clModel").value.trim() || "claude-sonnet-5-5" },
+    openai: { api_key: $("#oaKey").value.trim(), model: $("#oaModel").value.trim() || "gpt-6-luna", base_url: $("#oaBase").value.trim() || "https://api.openai.com/v1" },
+    ollama: { url: $("#olUrl").value.trim() || "http://localhost:11434", model: $("#olModel").value.trim() || "llama3.1" },
+    ai_language: $("#aiLang").value.trim() || "Türkçe",
+    ui: { clean_subjects: $("#uiClean").checked },
+    index: { embed_provider: radio("ep"), ollama_model: $("#ixOlModel").value.trim() || "bge-m3",
+             openai_model: $("#ixOaModel").value.trim() || "text-embedding-3-small",
+             max_per_folder: $("#ixAll").checked ? 0 : Math.max(50, +$("#ixMax").value || 500), auto_update: $("#ixAuto").checked },
+  };
+}
+async function saveSettings() { S.cfg = await post("/api/config", collectSettings()); }
+$("#sSave").onclick = async () => {
+  try { await saveSettings(); $("#settingsModal").classList.remove("open"); toast("Kaydedildi"); S.folder = null; closeReader(); await boot(); }
+  catch (e) { toast(e.message, true); }
+};
+let pollT;
+$("#gLogin").onclick = async () => {
+  try {
+    await saveSettings();
+    const f = await post("/api/auth/login");
+    if (f.authenticated) { toast("Zaten giriş yapılmış"); return; }
+    const box = $("#gCode"); box.style.display = "";
+    box.innerHTML = `<a href="${esc(f.verification_uri)}" target="_blank" rel="noopener">${esc(f.verification_uri)}</a> adresini açın ve şu kodu girin:<br><code>${esc(f.user_code)}</code><div class="hint"><span class="spinner"></span>Giriş bekleniyor…</div>`;
+    clearInterval(pollT);
+    pollT = setInterval(async () => {
+      const st = await api("/api/auth/status").catch(() => null); if (!st) return;
+      if (st.authenticated) { clearInterval(pollT); box.innerHTML = "✓ Giriş başarılı: " + esc(st.user); await boot(); }
+      else if (st.flow && st.flow.status === "error") { clearInterval(pollT); box.innerHTML = `<span style="color:var(--danger)">${esc(st.flow.error)}</span>`; }
+    }, 3000);
+  } catch (e) { toast(e.message, true); }
+};
+$("#gLogout").onclick = async () => { try { await post("/api/auth/logout"); toast("Oturum kapatıldı"); await boot(); } catch (e) { toast(e.message, true); } };
+$("#btnSettings").onclick = openSettings;
+
+// ---------- Thunderbird içe aktarma ----------
+let tbAccounts = [];
+$("#tbScan").onclick = async () => {
+  const out = $("#tbOut"); out.innerHTML = `<div class="hint"><span class="spinner"></span>Aranıyor…</div>`;
+  try {
+    const r = await api("/api/thunderbird?" + new URLSearchParams({ path: $("#tbPath").value }));
+    tbAccounts = [];
+    let html = "";
+    for (const p of r.profiles) {
+      if (r.profiles.length > 1) html += `<div class="hint" style="margin-top:8px">Profil: <b>${esc(p.name)}</b></div>`;
+      if (p.error) html += `<div class="hint" style="color:var(--danger)">${esc(p.error)}</div>`;
+      for (const a of p.accounts) {
+        const i = tbAccounts.push(a) - 1;
+        html += `<div class="tbacc"><div class="info">
+          <div class="t">${esc(a.name)} ${a.exchange_likely ? '<span class="tag ex">Exchange</span>' : ""}<span class="tag">${esc(a.type.toUpperCase())}</span>${a.oauth ? '<span class="tag">OAuth</span>' : ""}</div>
+          <div class="s">${esc(a.email)}${a.host ? " · " + esc(a.host) : ""}</div>
+          <div class="s">${esc(a.note)}</div></div>
+          <button data-tb="${i}">Kullan</button></div>`;
+      }
+    }
+    if (!tbAccounts.length) html = `<div class="hint">Thunderbird hesabı bulunamadı.${r.profiles.length ? "" : " Thunderbird kurulu değilse ya da profil başka yerdeyse, profil klasörü yolunu girin (Thunderbird: Yardım › Sorun giderme bilgileri › Profil klasörü)."}</div>`;
+    out.innerHTML = html;
+  } catch (e) { out.innerHTML = `<div class="hint" style="color:var(--danger)">${esc(e.message)}</div>`; }
+};
+$("#tbOut").onclick = (e) => {
+  const b = e.target.closest("[data-tb]"); if (!b) return;
+  const sg = tbAccounts[+b.dataset.tb].suggestion;
+  document.querySelector(`input[name=mb][value=${sg.mail_backend}]`).checked = true;
+  if (sg.graph) { if (sg.graph.client_id) $("#gClient").value = sg.graph.client_id; $("#gTenant").value = sg.graph.tenant || "common"; }
+  if (sg.ews) {
+    $("#eEmail").value = sg.ews.email || ""; $("#eUser").value = sg.ews.username || ""; $("#eServer").value = sg.ews.server || "";
+    $("#eAuto").checked = !!sg.ews.autodiscover;
+    if ($("#ePass").value === "••••••••") $("#ePass").value = "";
+  }
+  syncSettingsVisibility();
+  toast(sg.mail_backend === "ews" ? "Bilgiler dolduruldu — şifrenizi girip Kaydet'e basın" : "Bilgiler dolduruldu — Client ID'yi kontrol edip Kaydet'e basın");
+  (sg.mail_backend === "ews" ? $("#ePass") : $("#gClient")).focus();
+};
+
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".modal").classList.remove("open"));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach(m => m.classList.remove("open")); });
+
+boot();
+</script>
+</body>
+</html>

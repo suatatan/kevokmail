@@ -1,0 +1,12 @@
+# Kişisel veriler: ayarlar, şifre/API anahtarı, oturum token'ı, vektör dizini, brifing önbelleği
+data/
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+# Editör / işletim sistemi
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
