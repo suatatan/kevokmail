@@ -12,6 +12,7 @@ import webbrowser
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import ai
@@ -22,6 +23,7 @@ import thunderbird
 
 app = FastAPI(title="KevokMail")
 STATIC = config.APP_DIR / "static"
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 _state = {"cfg": config.load(), "backend": None, "backend_error": None}
 _lock = threading.Lock()
@@ -77,6 +79,11 @@ async def _any(_: Request, ex: Exception):
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(STATIC / "favicon-32.png", media_type="image/png")
 
 
 @app.get("/api/config")

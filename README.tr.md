@@ -1,4 +1,6 @@
-# ✉️ KevokMail — AI destekli yerel e-posta istemcisi
+<p align="center"><img src="static/logo.svg" alt="KevokMail logosu" width="112"></p>
+
+# KevokMail — AI destekli yerel e-posta istemcisi
 
 [English README](README.md)
 

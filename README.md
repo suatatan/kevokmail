@@ -1,6 +1,8 @@
 <div align="center">
 
-# ✉️ KevokMail
+<img src="static/logo.svg" alt="KevokMail logo" width="112">
+
+# KevokMail
 
 **A local-first, AI-powered email client for Microsoft Exchange — with RAG search over your whole mailbox.**
 
